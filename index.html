@@ -1,0 +1,260 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>오늘 뭐 먹지?</title>
+
+    <style>
+        body {
+            text-align: center;
+            background-color: #fff5e6;
+            font-family: Arial, sans-serif;
+        }
+
+        input {
+            width: 180px;
+            padding: 8px;
+            margin: 4px;
+            border: 1px solid #aaa;
+            border-radius: 5px;
+        }
+
+        button {
+            padding: 9px 15px;
+            background-color: orange;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: default;
+        }
+
+        .delete {
+            background-color: #ef7777;
+            color: white;
+        }
+
+        .wheel-box {
+            position: relative;
+            width: 300px;
+            margin: 30px auto 15px;
+        }
+
+        #wheel {
+            display: block;
+            transition: transform 3s ease-out;
+        }
+
+        #arrow {
+            position: absolute;
+            top: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: red;
+            font-size: 35px;
+            z-index: 1;
+        }
+
+        #spinButton {
+            font-size: 18px;
+            padding: 12px 30px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>오늘 뭐 먹지?</h1>
+    <p>원하는 메뉴를 입력하고 룰렛을 돌려보세요!</p>
+
+    <div id="menuList"></div>
+
+    <br>
+
+    <button onclick="addMenu()">+ 칸 추가</button>
+
+    <div class="wheel-box">
+        <div id="arrow">▼</div>
+        <canvas id="wheel" width="300" height="300"></canvas>
+    </div>
+
+    <button id="spinButton" onclick="spin()">룰렛 돌리기</button>
+
+    <h2 id="result">오늘의 메뉴는?</h2>
+
+    <script>
+        let canvas = document.getElementById("wheel");
+        let ctx = canvas.getContext("2d");
+        let menuList = document.getElementById("menuList");
+
+        let rotation = 0;
+        let spinning = false;
+
+        let colors = [
+            "#ffcc80", "#ef9a9a", "#90caf9",
+            "#a5d6a7", "#ce93d8", "#ffe082",
+            "#80deea", "#f48fb1"
+        ];
+
+        // 메뉴 입력칸 추가
+        function addMenu(value = "") {
+            if (spinning) return;
+
+            let row = document.createElement("div");
+
+            let input = document.createElement("input");
+            input.placeholder = "메뉴 입력";
+            input.value = value;
+            input.oninput = update;
+
+            let button = document.createElement("button");
+            button.innerText = "삭제";
+            button.className = "delete";
+
+            button.onclick = function() {
+                if (menuList.children.length <= 2) {
+                    alert("최소 2개의 칸이 필요합니다.");
+                    return;
+                }
+
+                row.remove();
+                update();
+            };
+
+            row.appendChild(input);
+            row.appendChild(button);
+            menuList.appendChild(row);
+
+            update();
+        }
+
+        // 입력된 메뉴 가져오기
+        function getMenus() {
+            let inputs = menuList.querySelectorAll("input");
+
+            return Array.from(inputs).map(input => input.value.trim());
+        }
+
+        // 메뉴가 변경되었을 때 실행
+        function update() {
+            draw();
+
+            document.getElementById("result").innerText =
+                "오늘의 메뉴는?";
+        }
+
+        // 돌림판 그리기
+        function draw() {
+            let menus = getMenus();
+
+            ctx.clearRect(0, 0, 300, 300);
+
+            if (menus.length === 0) return;
+
+            let angle = Math.PI * 2 / menus.length;
+
+            for (let i = 0; i < menus.length; i++) {
+                let start = i * angle - Math.PI / 2;
+
+                ctx.beginPath();
+                ctx.moveTo(150, 150);
+
+                ctx.arc(
+                    150, 150, 145,
+                    start, start + angle
+                );
+
+                ctx.closePath();
+
+                ctx.fillStyle = colors[i % colors.length];
+                ctx.fill();
+
+                ctx.strokeStyle = "white";
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // 돌림판에 메뉴 이름 표시
+                ctx.fillStyle = "black";
+                ctx.font = "14px Arial";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+
+                let middle = start + angle / 2;
+
+                ctx.fillText(
+                    menus[i] || "빈 칸",
+                    150 + Math.cos(middle) * 90,
+                    150 + Math.sin(middle) * 90,
+                    85
+                );
+            }
+
+            // 돌림판 중앙 원
+            ctx.beginPath();
+            ctx.arc(150, 150, 13, 0, Math.PI * 2);
+            ctx.fillStyle = "white";
+            ctx.fill();
+        }
+
+        // 룰렛 돌리기
+        function spin() {
+            if (spinning) return;
+
+            let menus = getMenus();
+
+            if (menus.includes("")) {
+                alert("모든 칸에 메뉴를 입력해주세요.");
+                return;
+            }
+
+            spinning = true;
+
+            // 회전 중 버튼과 입력창 잠금
+            document.querySelectorAll("button, input")
+                .forEach(element => element.disabled = true);
+
+            // 무작위 메뉴 선택
+            let winner = Math.floor(Math.random() * menus.length);
+
+            let angle = 360 / menus.length;
+
+            let target = (360 - (winner + 0.5) * angle) % 360;
+
+            rotation += 1800 +
+                (target - rotation % 360 + 360) % 360;
+
+            canvas.style.transform =
+                "rotate(" + rotation + "deg)";
+
+            document.getElementById("result").innerText =
+                "선택 중...";
+
+            // 3초 후 결과 표시
+            setTimeout(function() {
+                document.getElementById("result").innerText =
+                    "오늘의 메뉴: " + menus[winner];
+
+                spinning = false;
+
+                document.querySelectorAll("button, input")
+                    .forEach(element => element.disabled = false);
+
+            }, 3000);
+        }
+
+        // 처음 실행할 때 기본 메뉴 생성
+        addMenu("치킨");
+        addMenu("피자");
+        addMenu("햄버거");
+        addMenu("국밥");
+        addMenu("라면");
+
+    </script>
+
+</body>
+</html>
